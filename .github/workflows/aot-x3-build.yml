@@ -1,0 +1,34 @@
+name: Build AOT X3 test firmware
+on:
+  push:
+    branches: [feat/aot-x3-clock]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-platformio
+        with:
+          cache-scope: aot-x3-default
+      - name: Compile the original X3/X4 target
+        env:
+          CROSSINK_RELEASE_VERSION: "2.0.0"
+        run: |
+          set -euo pipefail
+          pio run -j1 -e default | tee aot-build.log
+          test -s .pio/build/default/firmware-x3-x4-v2.0.0.bin
+          mkdir -p aot-artifact
+          cp .pio/build/default/firmware-x3-x4-v2.0.0.bin aot-artifact/firmware-x3-x4-AOT-2.0.0-test.bin
+          sha256sum aot-artifact/*.bin > aot-artifact/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aot-x3-test-firmware
+          path: aot-artifact/
+          if-no-files-found: error

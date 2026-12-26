@@ -1,4 +1,5 @@
 #include "SleepActivity.h"
+#include "AotClockActivity.h"
 
 #include <BitmapHelpers.h>
 #include <BmpToBmpConverter.h>
@@ -739,6 +740,15 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
 }
 
 void SleepActivity::renderCustomSleepScreen() const {
+  if (aotclock::enabled()) {
+    const auto orientation = renderer.getOrientation();
+    if (aotclock::renderFrame(renderer, true)) {
+      monochromeFrame = true;
+      return;
+    }
+    renderer.setOrientation(orientation);
+  }
+
   const auto tryRenderSelection = [&](const SleepImageSelection& image) {
     const bool displayed = renderCustomSleepBmp(image.path);
     ImageFolderIndex::recordSleepAttempt(image.rotation, displayed);

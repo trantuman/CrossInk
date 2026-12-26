@@ -107,6 +107,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "SilentRestart.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "activities/boot_sleep/AotClockActivity.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
 #include "activities/home/BookActions.h"
 #include "activities/reader/KOReaderSyncActivity.h"
@@ -1234,6 +1235,18 @@ static bool holdSleepWhileUsbPowered(bool monochrome = false) {
 #endif
 
 void enterDeepSleep(bool fromTimeout) {
+  // Opt-in: only X3, Custom wallpaper, and an explicitly named SD backdrop.
+  // A second sleep gesture or the standby safety limit follows ordinary deep sleep.
+  if (!activityManager.hasActivityNamed(aotclock::activityName) && !buttonShortcutController.isQuickLocked() &&
+      !SETTINGS.usesQuickResumeSleep(fromTimeout) && (activityManager.isHomeActivity() || activityManager.isReaderActivity()) &&
+      aotclock::enabled() && powerManager.getBatteryPercentage() >= 25) {
+    auto clock = makeUniqueNoThrow<AotClockActivity>(renderer, mappedInputManager, activityManager.getCurrentBookPath());
+    if (clock) {
+      activityManager.replaceActivity(std::move(clock));
+      return;
+    }
+    LOG_ERR("AOT", "Unable to allocate standby clock; entering regular sleep");
+  }
 #ifndef SIMULATOR
   gpio.stopButtonCapture();
 #endif
@@ -2052,7 +2065,8 @@ void loop() {
   // Check for any user activity (button press or release) or active background work
   static unsigned long lastActivityTime = millis();
   const bool transitionWasAborted = storageTransitionAborted.exchange(false, std::memory_order_relaxed);
-  if (userInputReceived || activityManager.preventAutoSleep() || transitionWasAborted ||
+  const bool aotStandbyActive = activityManager.isCurrentActivityNamed(aotclock::activityName);
+  if (userInputReceived || (!aotStandbyActive && activityManager.preventAutoSleep()) || transitionWasAborted ||
       usbResult == UsbSerialFileTransfer::ProcessResult::SyncActivity) {
     lastActivityTime = millis();         // Reset inactivity timer
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
@@ -2195,7 +2209,8 @@ void loop() {
   }
 
   const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
-  if (sleepTimeoutMs > 0 && millis() - lastActivityTime >= sleepTimeoutMs) {
+  if ((aotStandbyActive && !activityManager.preventAutoSleep()) ||
+      (!aotStandbyActive && sleepTimeoutMs > 0 && millis() - lastActivityTime >= sleepTimeoutMs)) {
     LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);
     enterDeepSleep(true);
     // This should never be hit as `enterDeepSleep` calls esp_deep_sleep_start

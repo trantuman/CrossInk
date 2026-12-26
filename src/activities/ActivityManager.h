@@ -217,8 +217,8 @@ class ActivityManager {
   bool openReaderMenuFromShortcut();
   bool handleShortcutAction(uint8_t action);
   bool hasActivityNamed(const char* activityName) const;
-#ifdef SIMULATOR
   bool isCurrentActivityNamed(const char* activityName) const;
+#ifdef SIMULATOR
   Activity* simulatorCurrentActivity() const { return currentActivity.get(); }
 #endif
   bool isCurrentActivity(const Activity* activity) const { return currentActivity.get() == activity; }

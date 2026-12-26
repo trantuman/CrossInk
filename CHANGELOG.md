@@ -1,4 +1,4 @@
-## [v2.0.0] - 2026-11-24
+## AOT X3 development build\n\n### Added\n\n- Opt-in X3 clock/calendar standby for an exact-size one-bit SD-card backdrop; normal power-off remains available, with a 60-minute/25% battery guard.\n\n## [v2.0.0] - 2026-11-24
 
 ### Added
 
